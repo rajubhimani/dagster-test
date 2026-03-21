@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+
+# Dagster local state
+$DAGSTER_HOME/
+/dagster_home/
+*.db
+dagster_demo.db
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Docker
+*.log
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp

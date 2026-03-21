@@ -1,0 +1,49 @@
+# dagster_docker.yaml — Dagster Instance Config for Docker Deployment
+# Mounted into containers at $DAGSTER_HOME/dagster.yaml
+
+storage:
+  postgres:
+    postgres_db:
+      username:
+        env: DAGSTER_POSTGRES_USER
+      password:
+        env: DAGSTER_POSTGRES_PASSWORD
+      hostname:
+        env: DAGSTER_POSTGRES_HOST
+      db_name:
+        env: DAGSTER_POSTGRES_DB
+      port: 5432
+
+# ── Run Launcher ─────────────────────────────────────────────────────────────
+#
+# LOCAL DEV (default): DefaultRunLauncher
+#   Runs each pipeline run as a subprocess inside the dagster_user_code container.
+#   No Docker socket needed. Simple, zero extra config.
+#
+run_launcher:
+  module: dagster._core.launcher
+  class: DefaultRunLauncher
+
+# DOCKER (production-like): DockerRunLauncher
+#   Runs each pipeline run in a fresh isolated Docker container.
+#   Requires /var/run/docker.sock mounted into dagster_daemon and dagster_user_code.
+#   Uncomment below and comment out DefaultRunLauncher above to enable.
+#
+# run_launcher:
+#   module: dagster_docker
+#   class: DockerRunLauncher
+#   config:
+#     image: "dagster-test:latest"
+#     network: "dagster-test_dagster_network"
+#     env_vars:
+#       - DAGSTER_POSTGRES_USER
+#       - DAGSTER_POSTGRES_PASSWORD
+#       - DAGSTER_POSTGRES_HOST
+#       - DAGSTER_POSTGRES_DB
+#     container_kwargs:
+#       volumes:
+#         - /var/run/docker.sock:/var/run/docker.sock   # required by DockerRunLauncher
+#         - /tmp/dagster_incoming:/tmp/dagster_incoming
+
+telemetry:
+  enabled: false

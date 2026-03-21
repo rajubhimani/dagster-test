@@ -1,0 +1,9 @@
+# workspace_docker.yaml — Docker / Kubernetes Deployment
+# Points the webserver and daemon to the user code gRPC server
+# (the dagster_user_code container defined in docker-compose.yml)
+
+load_from:
+  - grpc_server:
+      host: dagster_user_code    # matches the service name in docker-compose.yml
+      port: 4000
+      location_name: "dagster_test"

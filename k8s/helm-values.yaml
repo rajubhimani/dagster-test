@@ -1,0 +1,130 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# k8s/helm-values.yaml — Dagster Helm Chart Values
+#
+# Official Dagster Helm chart: https://github.com/dagster-io/dagster/tree/master/helm/dagster
+#
+# Install:
+#   helm repo add dagster https://dagster-io.github.io/helm
+#   helm repo update
+#   helm install dagster dagster/dagster -f k8s/helm-values.yaml -n dagster --create-namespace
+#
+# Upgrade after code changes:
+#   docker build -t your-registry/dagster-test:v1.2.3 . && docker push ...
+#   helm upgrade dagster dagster/dagster -f k8s/helm-values.yaml -n dagster
+#
+# Port-forward UI:
+#   kubectl port-forward svc/dagster-dagster-webserver 3000:80 -n dagster
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Global image settings ────────────────────────────────────────────────────
+global:
+  postgresqlSecretName: ""    # set to a K8s Secret name if using external Postgres
+
+# ── Your Pipeline Code Image ─────────────────────────────────────────────────
+# This is the image built from your Dockerfile.
+# Change tag on every deploy to pick up new code.
+userDeployments:
+  enabled: true
+  deployments:
+    - name: dagster-test
+      image:
+        repository: "your-registry/dagster-test"   # ← change to your image registry
+        tag: "latest"
+        pullPolicy: Always
+      dagsterApiGrpcArgs:
+        - "--module-name"
+        - "dagster_test"
+      port: 4000
+      resources:
+        requests:
+          cpu: "250m"
+          memory: "512Mi"
+        limits:
+          cpu: "1000m"
+          memory: "1Gi"
+      env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: dagster-secrets
+              key: database-url
+        - name: SLACK_WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: dagster-secrets
+              key: slack-webhook-url
+        - name: DATA_WATCH_DIR
+          value: "/data/incoming"
+      # Mount a PVC for the file sensor watch directory
+      # volumeMounts:
+      #   - name: data-volume
+      #     mountPath: /data/incoming
+      # volumes:
+      #   - name: data-volume
+      #     persistentVolumeClaim:
+      #       claimName: dagster-data-pvc
+
+# ── Dagster Webserver ─────────────────────────────────────────────────────────
+dagster-webserver:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+  service:
+    type: ClusterIP
+    port: 80
+  # Expose via Ingress (uncomment and configure for your cluster):
+  # ingress:
+  #   enabled: true
+  #   className: nginx
+  #   hosts:
+  #     - host: dagster.your-domain.com
+  #       paths:
+  #         - path: /
+  #           pathType: Prefix
+
+# ── Dagster Daemon ────────────────────────────────────────────────────────────
+dagsterDaemon:
+  enabled: true    # MUST be true for schedules and sensors to fire
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+# ── Run Launcher: K8s Job per pipeline run ────────────────────────────────────
+# Each pipeline run becomes a Kubernetes Job — great for isolation and scaling.
+runLauncher:
+  type: K8sRunLauncher
+  config:
+    k8sRunLauncher:
+      jobNamespace: dagster
+      imagePullPolicy: Always
+      # Resources for each pipeline run pod:
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+        limits:
+          cpu: "2000m"
+          memory: "4Gi"
+
+# ── PostgreSQL (bundled — disable for external DB) ────────────────────────────
+postgresql:
+  enabled: true       # set false if using RDS / CloudSQL / etc.
+  postgresqlUsername: dagster
+  postgresqlPassword: dagster   # use a K8s Secret in production!
+  postgresqlDatabase: dagster
+  persistence:
+    enabled: true
+    size: 10Gi
+
+# ── Telemetry ─────────────────────────────────────────────────────────────────
+telemetry:
+  enabled: false

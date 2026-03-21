@@ -1,0 +1,126 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# docker-compose.yml — Full Dagster Stack (Local Docker Deployment)
+#
+# Services:
+#   postgres          — Metadata storage (runs, assets, schedules, sensors)
+#   dagster_user_code — Your pipeline code served over gRPC (port 4000)
+#   dagster_webserver — Dagster UI + API (port 3000)
+#   dagster_daemon    — Scheduler, sensor poller, run queue manager
+#
+# Start:  docker compose up --build
+# UI:     http://localhost:3000
+# Stop:   docker compose down
+# Wipe:   docker compose down -v   (deletes postgres data too)
+# ─────────────────────────────────────────────────────────────────────────────
+
+x-dagster-env: &dagster-env
+  DAGSTER_POSTGRES_USER:     dagster
+  DAGSTER_POSTGRES_PASSWORD: dagster
+  DAGSTER_POSTGRES_DB:       dagster
+  DAGSTER_POSTGRES_HOST:     postgres
+  DAGSTER_HOME:              /dagster_home
+
+services:
+
+  # ── PostgreSQL — Dagster Metadata Store ────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER:     dagster
+      POSTGRES_PASSWORD: dagster
+      POSTGRES_DB:       dagster
+    ports:
+      - "5433:5432"   # host:5433 → container:5432 (5433 avoids conflict with local postgres)
+    volumes:
+      - dagster_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dagster -d dagster"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - dagster_network
+
+  # ── User Code Server — Your Pipeline Code ─────────────────────────────────
+  # This is the ONLY container you rebuild when you change pipeline code.
+  # Webserver and daemon do NOT need to restart.
+  dagster_user_code:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dagster-test:latest
+    environment:
+      <<: *dagster-env
+    volumes:
+      - ./dagster_docker.yaml:/dagster_home/dagster.yaml:ro
+      # Mount code for hot-reload in development (remove in production)
+      - ./src/dagster_test:/app/src/dagster_test:ro
+      # Required if using DockerRunLauncher (commented out by default)
+      # - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dagster_network
+    # Starts the gRPC server — webserver/daemon connect here
+    command: ["dagster", "api", "grpc", "--host", "0.0.0.0", "--port", "4000", "--module-name", "dagster_test"]
+
+  # ── Dagster Webserver — UI & GraphQL API ────────────────────────────────────
+  dagster_webserver:
+    image: dagster-test:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      <<: *dagster-env
+    volumes:
+      - ./dagster_docker.yaml:/dagster_home/dagster.yaml:ro
+      - ./workspace_docker.yaml:/dagster_home/workspace.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dagster_user_code:
+        condition: service_started
+    networks:
+      - dagster_network
+    command:
+      - dagster-webserver
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "3000"
+      - --workspace
+      - /dagster_home/workspace.yaml
+
+  # ── Dagster Daemon — Schedules, Sensors, Run Queue ─────────────────────────
+  # This process MUST be running for schedules and sensors to fire.
+  # → Airflow equivalent: the Airflow Scheduler process
+  dagster_daemon:
+    image: dagster-test:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      <<: *dagster-env
+    volumes:
+      - ./dagster_docker.yaml:/dagster_home/dagster.yaml:ro
+      - ./workspace_docker.yaml:/dagster_home/workspace.yaml:ro
+      # Required if using DockerRunLauncher (commented out by default)
+      # - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dagster_user_code:
+        condition: service_started
+    networks:
+      - dagster_network
+    command: ["dagster-daemon", "run", "-w", "/dagster_home/workspace.yaml"]
+
+networks:
+  dagster_network:
+    driver: bridge
+
+volumes:
+  dagster_postgres:

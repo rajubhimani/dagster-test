@@ -1,0 +1,56 @@
+# dagster.yaml — Dagster Instance Configuration
+# This file configures your Dagster instance (metadata storage, run launcher, etc.)
+# Dagster reads this from $DAGSTER_HOME/dagster.yaml (defaults to ~/.dagster/dagster.yaml)
+
+# ─────────────────────────────────────────────
+# LOCAL DEVELOPMENT: SQLite (zero setup needed)
+# ─────────────────────────────────────────────
+storage:
+  sqlite:
+    base_dir: /tmp/dagster_storage
+
+# ─────────────────────────────────────────────
+# PRODUCTION: Uncomment to use PostgreSQL
+# ─────────────────────────────────────────────
+# storage:
+#   postgres:
+#     postgres_db:
+#       username:
+#         env: DAGSTER_POSTGRES_USER
+#       password:
+#         env: DAGSTER_POSTGRES_PASSWORD
+#       hostname:
+#         env: DAGSTER_POSTGRES_HOST
+#       db_name:
+#         env: DAGSTER_POSTGRES_DB
+#       port: 5432
+
+# ─────────────────────────────────────────────
+# RUN LAUNCHER
+# ─────────────────────────────────────────────
+# Local development: runs pipelines as subprocesses (default, no config needed)
+# run_launcher:
+#   module: dagster._core.launcher
+#   class: DefaultRunLauncher
+
+# Docker: runs each pipeline run in a fresh container
+# run_launcher:
+#   module: dagster_docker
+#   class: DockerRunLauncher
+#   config:
+#     image: "dagster-test:latest"
+#     network: "dagster_network"
+
+# Kubernetes: runs each pipeline run as a K8s Job
+# run_launcher:
+#   module: dagster_k8s
+#   class: K8sRunLauncher
+#   config:
+#     image_pull_policy: Always
+#     job_namespace: dagster
+
+# ─────────────────────────────────────────────
+# TELEMETRY
+# ─────────────────────────────────────────────
+telemetry:
+  enabled: false

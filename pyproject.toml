@@ -1,0 +1,39 @@
+[project]
+name = "dagster-test"
+version = "0.1.0"
+description = "Dagster POC — Sales Analytics Pipeline (Airflow Migration Demo)"
+readme = "README.md"
+requires-python = ">=3.11"
+
+dependencies = [
+    # --- Dagster Core ---
+    "dagster>=1.7,<2.0",
+    "dagster-webserver>=1.7,<2.0",   # Dagster UI
+    # --- Dagster Integrations ---
+    "dagster-postgres>=0.23,<1.0",   # Production metadata storage
+    "dagster-docker>=0.23,<1.0",     # Docker executor / run launcher
+    "dagster-k8s>=0.23,<1.0",        # Kubernetes executor / run launcher
+    # --- Pipeline Dependencies ---
+    "pandas>=2.0",
+    "faker>=24.0",
+    "tabulate>=0.9",                 # For DataFrame.to_markdown()
+    "dagster-cli>=0.8.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "dagster-webserver>=1.7,<2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# src layout — tells hatchling where the package lives
+[tool.hatch.build.targets.wheel]
+packages = ["src/dagster_test"]
+
+# Tells Dagster where to find your code (used by `dagster dev`)
+[tool.dagster]
+module_name = "dagster_test"

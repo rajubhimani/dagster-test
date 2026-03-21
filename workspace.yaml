@@ -1,0 +1,8 @@
+# workspace.yaml — Local Development
+# Tells Dagster where to find your code.
+# Used when running: dagster dev
+
+load_from:
+  - python_package:
+      package_name: dagster_test
+      location_name: "dagster_test_local"
