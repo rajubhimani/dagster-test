@@ -57,6 +57,12 @@ sensors:   ## List all sensors
 
 # ── Docker ────────────────────────────────────────────────────────────────
 
+docker-reload:   ## Reload code changes without rebuild (restart user code server)
+	docker compose restart dagster_user_code
+
+docker-rebuild:   ## Rebuild user code image only (after dep changes), keep other services up
+	docker compose build dagster_user_code && docker compose up -d dagster_user_code
+
 docker-up:   ## Start full Docker stack (webserver + daemon + postgres)
 	docker compose up --build
 
